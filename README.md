@@ -37,3 +37,9 @@ Sign in at `/account`, then open `/admin`. The dashboard manages product details
 Checkout records an order and reserves stock. The studio arranges payment and delivery separately. Payment processing, carrier tracking, password reset and newsletter delivery are not connected. The wishlist and shopping bag stay on the current browser. The shipped catalog and brand content are samples. Database files and credentials are excluded from Git.
 
 The React storefront uses Silaii’s public shopping structure as a reference and provides original Re Birth Creators branding and imagery. The directory at `/pages/sitemap` lists the implemented Re Birth Creators pages.
+
+## Storefront screenshots
+
+- [Desktop storefront](docs/ui/storefront-desktop.jpg)
+- [Mobile storefront](docs/ui/storefront-mobile.jpg)
+- [Desktop product page](docs/ui/product-desktop.jpg)

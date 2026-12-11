@@ -50,7 +50,7 @@ function Header(){
   const {key}=useLocation();
   useEffect(()=>setMenu(false),[key]);
   return <header>
-    <div className="announcement">Sculpture &amp; objects inspired by India</div>
+    <div className="announcement"><div className="wrap utility"><Link to="/pages/track-order">Track order</Link><span>Sculpture &amp; objects inspired by India</span><Link to="/pages/contact">Help &amp; enquiries</Link></div></div>
     <div className="masthead wrap">
       <div className="actions"><IconButton name="menu" label="Open navigation" className="mobile" onClick={()=>open('menu')}/><Link className="studio-link" to="/pages/our-story">The Re Birth Studio</Link></div>
       <Brand/>
@@ -65,7 +65,7 @@ function Header(){
     <div className="navigation" onMouseLeave={()=>setMenu(false)} onKeyDown={event=>{if(event.key==='Escape')setMenu(false);}}>
       <nav className="nav" aria-label="Main navigation">
         <button type="button" className="nav-toggle" aria-expanded={menu} aria-controls="shop-menu" onClick={()=>setMenu(!menu)}>Shop sculptures <Icon name="chevron"/></button>
-        {menuLinks.map(([title,to])=><NavLink key={to} to={to}>{title}</NavLink>)}
+        {[['New Arrivals','/collections/new-arrivals'],['Divine Forms','/collections/divine'],['Monuments','/collections/monuments'],['Leaders & Icons','/collections/icons'],['Best Sellers','/collections/bestsellers'],['Gifting','/pages/gifting'],['Studio','/pages/studio']].map(([title,to])=><NavLink key={to} to={to}>{title}</NavLink>)}
       </nav>
       {menu&&<div className="mega" id="shop-menu"><div className="wrap mega-inner"><div className="mega-links">{discovery.map(id=><Link key={id} to={collectionUrl(id)}>{selectCategory(id).title}</Link>)}</div><Link to={collectionUrl('divine')} className="mega-image"><img src={picture(2)} alt=""/><span>Explore Divine Forms <Icon name="arrow"/></span></Link><Link className="line-link" to="/collections">View all collections →</Link></div></div>}
     </div>
@@ -83,17 +83,18 @@ function SaveButton({product,detail=false}){
   return <IconButton name="heart" label={'Save '+product.title+' to wishlist'} aria-pressed={active} className={(detail?'button outline':'save')+(active?' active':'')} onClick={()=>toggle(product.id)}/>;
 }
 function ProductGrid({selection}){
-  const {open}=useShop();
+  const {open,add}=useShop();
   return <div className="product-grid">{selection.map(p=><article className="product" key={p.id}>
     <Link className="product-image" to={productUrl(p)}><img src={picture(p.image)} alt={p.title} loading="lazy"/></Link>
     <SaveButton product={p}/>
     <button className="quick-view" type="button" onClick={()=>open('quick',p)}>Quick view</button>
-    <div className="product-info"><h3><Link to={productUrl(p)}>{p.title}</Link></h3><p className="muted">{p.finish} · {money(p.price)}</p></div>
+    <div className="product-info"><p className="product-material">{p.finish}</p><h3><Link to={productUrl(p)}>{p.title}</Link></h3><p className="product-price">{money(p.price)}</p></div>
+    <button className="card-add" type="button" disabled={!p.stock} aria-label={'Add '+p.title+' to bag'} onClick={()=>add(p.id,1)}>{p.stock?'Add to bag':'Out of stock'} {p.stock>0&&<span aria-hidden="true">+</span>}</button>
   </article>)}</div>;
 }
 
 const slides=[
-  {className:'',label:'Sculpture & Objects',first:'Heritage,',second:'reimagined.',description:'Discover sculpture shaped by Indian heritage and the stories we bring into our homes.',to:'/collections',action:'Explore collections',caption:'Nataraja · Cosmic Dance'},
+  {className:'hero-gallery',label:'The Re Birth collection',first:'Sculpture with',second:'a story.',description:'Sacred figures, architectural studies, and objects shaped by Indian heritage.',to:'/collections',action:'Shop all sculptures',caption:'Nataraja, Ganesha & Temple Studies'},
   {className:'hero-workshop',label:'The Re Birth Studio',first:'The art of',second:'making.',description:'Explore the details that give a sculpture its character, from the first lines of a form to the final patina.',to:'/pages/our-story',action:'Visit the studio',caption:'Inside the workshop'},
   {className:'hero-monuments',label:'Architectural Studies',first:'Monuments',second:'in miniature.',description:'Discover the forms and details of historic Indian landmarks in miniature.',to:'/collections/monuments',action:'Explore monuments',caption:'Brihadeeswara Temple Study'},
 ];
@@ -107,10 +108,23 @@ function Home(){
       <span className="hero-caption">{slide.caption}</span>
       <div className="hero-controls">{slides.map((item,i)=><button type="button" key={item.label} aria-label={'Show '+item.label} aria-pressed={i===index} onClick={()=>setIndex(i)}/>)}</div>
     </section>
-    <section className="section wrap subject-section"><Heading label="The collection" title="Shop by subject" to="/collections" link="View all collections"/><CategoryGrid/></section>
-    <section className="section merch"><div className="wrap"><Heading label="Just added" title="New arrivals" to="/collections/new-arrivals" link="View new arrivals"/><ProductGrid selection={products.slice(-4)}/></div></section>
+    <section className="wrap subject-section" aria-label="Shop by subject"><CategoryGrid/></section>
+    <section className="section merch"><div className="wrap"><Heading label="Just added" title="New arrivals" to="/collections/new-arrivals" link="View new arrivals"/>{catalogLoading?<p>Loading sculptures…</p>:<ProductGrid selection={products.slice(-4)}/>}</div></section>
     <section className="section wrap"><Heading label="From the collection" title="Best sellers" to="/collections/bestsellers" link="View best sellers"/><ProductGrid selection={products.slice(0,4)}/></section>
+    {['divine','monuments','icons'].map(id=>{
+      const category=selectCategory(id);
+      const selection=products.filter(product=>product.collections.includes(id)).slice(0,4);
+      return selection.length>0&&<section className="section collection-shelf" key={id}><div className="wrap">
+        <Heading label="Explore the collections" title={category.title} to={collectionUrl(id)} link="View collection"/>
+        <ProductGrid selection={selection}/>
+      </div></section>;
+    })}
     <section className="story"><img src={asset('story')} alt="Artisan working on a sculpture" loading="lazy"/><div className="story-copy"><p className="eyebrow">Inside the studio</p><h2>Sculpture for<br/>your space.</h2><p>Explore studio projects or tell us about a piece you’d like to commission.</p><Action variant="light" to="/pages/studio">Explore studio projects</Action></div></section>
+    <section className="wrap section service-cards"><Heading title="Planning a visit or a project?"/><div className="journal-grid">
+      <Link to="/pages/stores"><img src={asset('gallery-hero')} alt=""/><h3>Visit the studio</h3><p>Ask about a private viewing. →</p></Link>
+      <Link to="/pages/projects"><img src={picture(7)} alt=""/><h3>Studio projects</h3><p>Explore sculpture for shared spaces. →</p></Link>
+      <Link to="/pages/gifting"><img src={picture(0)} alt=""/><h3>Corporate gifting</h3><p>Discuss a gift for your team or clients. →</p></Link>
+    </div></section>
     <div className="wrap services"><div><h3>Thoughtful gifts</h3><Link to="/pages/gifting">Gifting enquiries →</Link></div><div><h3>Custom sculpture</h3><Link to="/pages/commissions">Send a brief →</Link></div><div><h3>Studio notes</h3><Link to="/journal">Read the journal →</Link></div></div>
   </>;
 }
@@ -126,8 +140,9 @@ function Catalog(){
   const sort=params.get('sort')??'';
   const finish=params.get('finish')??'';
   const price=params.get('price')??'';
+  const available=params.get('available')==='1';
   const base=category?products.filter(p=>p.collections.includes(id)):id==='bestsellers'?products.slice(0,4):id==='new-arrivals'?products.slice(-6):products;
-  const selection=base.filter(p=>(!finish||p.finish===finish)&&(!price||p.price<=Number(price)));
+  const selection=base.filter(p=>(!finish||p.finish===finish)&&(!price||p.price<=Number(price))&&(!available||p.stock>0));
   if(sort==='low')selection.sort((a,b)=>a.price-b.price);
   if(sort==='high')selection.sort((a,b)=>b.price-a.price);
   if(sort==='name')selection.sort((a,b)=>a.title.localeCompare(b.title));
@@ -139,37 +154,69 @@ function Catalog(){
   }
   return <div className="wrap catalog"><Crumbs title={title} collection={Boolean(id)}/><PageTitle label="Shop" title={title}>{category?.description??'Explore sculptures by subject, finish and price.'}</PageTitle>
     {!id&&<section className="collection-directory"><CategoryGrid/></section>}
+    <nav className="filter-collections" aria-label="Collection categories"><NavLink to="/collections" end>All sculptures</NavLink>{discovery.map(key=><NavLink key={key} to={collectionUrl(key)}>{selectCategory(key).title}</NavLink>)}</nav>
     <div className="toolbar"><span className="muted" aria-live="polite">{selection.length} {selection.length===1?'piece':'pieces'}</span>
       <label className="field">Finish<select name="finish" value={finish} onChange={change}><option value="">All finishes</option><option>Bronze finish</option><option>Stone finish</option></select></label>
       <label className="field">Price<select name="price" value={price} onChange={change}><option value="">Any price</option><option value="3500">Up to ₹3,500</option><option value="5500">Up to ₹5,500</option></select></label>
+      <label className="field">Availability<select name="available" value={available?'1':''} onChange={change}><option value="">All stock</option><option value="1">In stock</option></select></label>
       <label className="field">Sort by<select name="sort" value={sort} onChange={change}><option value="">Featured</option><option value="low">Price, low to high</option><option value="high">Price, high to low</option><option value="name">Name</option></select></label>
     </div>
-    {selection.length?<ProductGrid selection={selection}/>:<div className="empty"><p>No pieces match these filters.</p><button className="button outline" onClick={()=>setParams({})}>Clear filters</button></div>}
+    {catalogLoading?<p>Loading sculptures…</p>:selection.length?<ProductGrid selection={selection}/>:<div className="empty"><p>No pieces match these filters.</p><button className="button outline" onClick={()=>setParams({})}>Clear filters</button></div>}
   </div>;
 }
 
-function Purchase({product}){
-  const {add}=useShop();
+function Purchase({product,full=false}){
+  const {add,cart}=useShop();
   const [quantity,setQuantity]=useState(1);
-  return <form className="form" onSubmit={event=>{event.preventDefault();add(product.id,Number(quantity));}}>
-    <label className="field qty">Quantity<input type="number" min="1" max="20" required value={quantity} onChange={event=>setQuantity(event.target.value)}/></label>
-    <div className="detail-actions"><button className="button" disabled={product.stock===0}>{product.stock===0?"Out of stock":"Add to bag"} <Icon name="bag"/></button><SaveButton product={product} detail/></div>
+  const navigate=useNavigate();
+  const limit=Math.min(20,product.stock);
+  const remaining=Math.max(0,limit-(cart[product.id]??0));
+  const selected=Math.min(quantity,Math.max(1,remaining));
+  function buyNow(){
+    if(add(product.id,selected,{drawer:false}))navigate('/checkout');
+  }
+  return <form className="purchase" onSubmit={event=>{event.preventDefault();add(product.id,selected);}}>
+    <div className="quantity-row"><span id={'qty-'+product.id+(full?'-detail':'-quick')}>Quantity</span><div className="quantity-control" role="group" aria-labelledby={'qty-'+product.id+(full?'-detail':'-quick')}>
+      <button type="button" disabled={selected<=1} aria-label="Decrease quantity" onClick={()=>setQuantity(selected-1)}>−</button><output aria-live="polite">{selected}</output>
+      <button type="button" disabled={selected>=remaining} aria-label="Increase quantity" onClick={()=>setQuantity(selected+1)}>+</button>
+    </div></div>
+    <div className="detail-actions"><button className="button" disabled={!remaining}>{!product.stock?'Out of stock':!remaining?'Maximum in bag':'Add to bag'} <Icon name="bag"/></button><SaveButton product={product} detail/></div>
+    {full&&<button type="button" className="button outline buy-now" disabled={!product.stock} onClick={()=>remaining?buyNow():navigate('/checkout')}>Buy now <Icon name="arrow"/></button>}
   </form>;
 }
+function DeliveryCheck({product}){
+  const [pin,setPin]=useState('');
+  const [checked,setChecked]=useState('');
+  return <section className="delivery-check">
+    <h2>Delivery enquiry</h2>
+    <form className="subscribe" onSubmit={event=>{event.preventDefault();setChecked(pin);}}>
+      <input aria-label="Six-digit PIN code" placeholder="Enter PIN code" inputMode="numeric" pattern="[1-9][0-9]{5}" maxLength={6} required value={pin} onChange={event=>{setPin(event.target.value);setChecked('');}}/>
+      <button className="button outline">Check PIN</button>
+    </form>
+    {checked&&<p role="status">Ask the studio to confirm delivery options for {checked}. <Link className="line-link" to={'/pages/contact?'+new URLSearchParams({product:product.title,pin:checked})}>Ask about delivery →</Link></p>}
+  </section>;
+}
 function Product(){
-  const {products,catalogLoading}=useShop();
+  const {products,catalogLoading,open,recordView,recent}=useShop();
   const {id}=useParams();
   const p=products.find(item=>item.id===id);
-  const {open}=useShop();
+  useEffect(()=>{if(p)recordView(p.id);},[p?.id]);
   if(!p)return catalogLoading?<div className="wrap section"><p>Loading product…</p></div>:<Missing/>;
   const related=products.filter(item=>item.id!==id&&item.collections.some(c=>p.collections.includes(c))).slice(0,4);
-  return <div className="wrap"><Crumbs title={p.title} collection/><section className="detail">
-    <button type="button" className="product-zoom" aria-label="View larger product image" onClick={()=>open('zoom',p)}><img src={picture(p.image)} alt={p.title}/><span>Enlarge image ↗</span></button>
-    <div><p className="eyebrow">{p.finish}</p><h1>{p.title}</h1><p className="price">{money(p.price)}</p><p>{p.description}</p><Purchase key={p.id} product={p}/>
-      <details open><summary>Dimensions &amp; finish</summary><p>{p.dimensions} · {p.finish}</p></details>
-      <details><summary>Care</summary><p>Dust gently with a soft dry cloth. Keep indoors and away from prolonged moisture.</p></details>
-      <details><summary>Shipping &amp; returns</summary><p><Link className="line-link" to="/pages/shipping">Shipping</Link> &nbsp; <Link className="line-link" to="/pages/returns">Returns</Link></p></details>
-    </div></section>{related.length>0&&<section className="catalog"><Heading title="You may also like"/><ProductGrid selection={related}/></section>}</div>;
+  const viewed=recent.map(key=>products.find(item=>item.id===key)).filter(item=>item&&item.id!==id).slice(0,4);
+  return <div className="wrap"><Crumbs title={p.title} collection/><section className="detail product-detail">
+    <div><button type="button" className="product-zoom" aria-label="View larger product image" onClick={()=>open('zoom',p)}><img src={picture(p.image)} alt={p.title}/><span>Enlarge image ↗</span></button></div>
+    <div className="purchase-panel"><p className="eyebrow">{p.finish}</p><h1>{p.title}</h1><p className="price">{money(p.price)}</p><p className={'stock-label '+(p.stock?'':'sold-out')}>{p.stock?'In stock':'Out of stock'}</p>
+      <p>{p.description}</p><Purchase key={p.id} product={p} full/>
+      <DeliveryCheck key={p.id} product={p}/>
+      <div className="product-help"><Link className="line-link" to={'/pages/gifting?'+new URLSearchParams({product:p.title})}>Bulk orders →</Link><Link className="line-link" to="/pages/returns">Returns policy →</Link></div>
+      <details open><summary>Product details</summary><p>{p.dimensions} · {p.finish}</p></details>
+      <details><summary>Care instructions</summary><p>Dust gently with a soft dry cloth. Keep indoors and away from prolonged moisture.</p></details>
+      <details><summary>Shipping and payment</summary><p>Payment and delivery are arranged by the studio. <Link className="line-link" to="/pages/shipping">Shipping information</Link></p></details>
+    </div></section>
+    {related.length>0&&<section className="catalog"><Heading title="You may also like"/><ProductGrid selection={related}/></section>}
+    {viewed.length>0&&<section className="catalog"><Heading title="Recently viewed"/><ProductGrid selection={viewed}/></section>}
+  </div>;
 }
 function Input({label,...props}){return <label className="field">{label}<input {...props}/></label>;}
 function BagItems(){
@@ -275,6 +322,10 @@ function Tracking(){
 }
 function Enquiry({id}){
   const [title,description,label]=requests[id];
+  const [params]=useSearchParams();
+  const product=params.get('product');
+  const pin=params.get('pin');
+  const brief=product?[('Product: '+product.slice(0,120)),...(pin?['Delivery PIN: '+pin.slice(0,6)]:[])].join('\n')+'\n\n':'';
   const [complete,setComplete]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -289,7 +340,7 @@ function Enquiry({id}){
     finally{setBusy(false);}
   }
   return <div className="wrap"><Crumbs title={title}/><PageTitle label="Studio enquiries" title={title}>{description}</PageTitle><div className="split">
-    <form className="form" onSubmit={submit}><Input label="Name" name="name" required maxLength={100} autoComplete="name"/><Input label="Email" name="email" type="email" required maxLength={254} autoComplete="email"/><label className="field">{label}<textarea name="message" required maxLength={5000}/></label><button className="button" disabled={busy}>{busy?'Sending…':'Send enquiry'}</button>{complete&&<p role="status">Your enquiry was saved for the studio.</p>}{error&&<p role="alert">{error}</p>}</form>
+    <form className="form" onSubmit={submit}><Input label="Name" name="name" required maxLength={100} autoComplete="name"/><Input label="Email" name="email" type="email" required maxLength={254} autoComplete="email"/><label className="field">{label}<textarea key={brief} name="message" defaultValue={brief} required maxLength={5000}/></label><button className="button" disabled={busy}>{busy?'Sending…':'Send enquiry'}</button>{complete&&<p role="status">Your enquiry was saved for the studio.</p>}{error&&<p role="alert">{error}</p>}</form>
     <aside className="panel"><h2>{id==='gifting'?'Explore the collection':'From the studio'}</h2><Action to={id==='gifting'?'/collections':'/pages/our-story'} variant="outline">{id==='gifting'?'Shop sculptures':'Read our story'}</Action></aside>
   </div></div>;
 }
@@ -384,6 +435,8 @@ function Overlay({panel}){
 function App(){
   const [saved,setSaved]=useStored('saved',[]);
   const [cart,setCart]=useStored('cart',{});
+  const [recent,setRecent]=useStored('recent',[]);
+  function recordView(id){setRecent(previous=>[id,...previous.filter(value=>value!==id)].slice(0,8));}
   const [orders,setOrders]=useState(null);
   const [ordersError,setOrdersError]=useState('');
   const [user,setUser]=useState(undefined);
@@ -436,14 +489,21 @@ function App(){
   function setQuantity(id,quantity){
     setCart(value=>{const next={...value};if(quantity)next[id]=quantity;else delete next[id];return next;});
   }
-  function add(id,quantity){
-    setCart(value=>({...value,[id]:Math.min(20,(value[id]??0)+quantity)}));
-    open('bag');
+  function add(id,quantity,{drawer=true}={}){
+    const product=products.find(item=>item.id===id);
+    const limit=Math.min(20,product?.stock??0);
+    if((cart[id]??0)>=limit){notify(limit?'Maximum available quantity is in your bag':'This piece is out of stock');return false;}
+    setCart(value=>({...value,[id]:Math.min(limit,(value[id]??0)+quantity)}));
+    if(drawer)open('bag');
+    return true;
   }
   function addMany(ids){
     setCart(value=>{
       const next={...value};
-      for(const id of ids)next[id]=Math.min(20,(next[id]??0)+1);
+      for(const id of ids){
+        const limit=Math.min(20,products.find(item=>item.id===id)?.stock??0);
+        if((next[id]??0)<limit)next[id]=(next[id]??0)+1;
+      }
       return next;
     });
   }
@@ -454,7 +514,7 @@ function App(){
     refreshCatalog();
     return order;
   }
-  return <shop.Provider value={{saved,cart,cartItems,orders,ordersError,user,products,catalogLoading,count,total,notify,open,toggle,setQuantity,add,addMany,placeOrder,authenticate,refreshOrders}}>
+  return <shop.Provider value={{saved,cart,recent,recordView,cartItems,orders,ordersError,user,products,catalogLoading,count,total,notify,open,toggle,setQuantity,add,addMany,placeOrder,authenticate,refreshOrders}}>
     <a className="skip" href="#main">Skip to content</a><Header/><main id="main">{catalogError&&<div className="wrap" role="alert"><p>{catalogError} <button className="plain" onClick={refreshCatalog}>Reload catalog</button></p></div>}<Routes>
       <Route path="/" element={<Home/>}/><Route path="/collections/:id?" element={<Catalog/>}/><Route path="/products/:id" element={<Product/>}/>
       <Route path="/admin" element={<Admin user={user} refreshCatalog={refreshCatalog}/>}/><Route path="/cart" element={<Bag/>}/><Route path="/wishlist" element={<Wishlist/>}/><Route path="/checkout" element={<Checkout/>}/><Route path="/account" element={<Account/>}/>
