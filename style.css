@@ -74,3 +74,13 @@ dialog{padding:0}
 .directory-grid a:hover{text-decoration:underline}
 @media(max-width:760px){.directory-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:450px){.directory-grid{grid-template-columns:1fr}}
+.admin-split{grid-template-columns:1fr minmax(290px,1fr);align-items:start}
+.admin-image{width:120px;height:120px;object-fit:cover}
+.admin-fieldset{padding:12px;border:1px solid var(--line);display:grid;gap:8px}
+.admin-fieldset label,.admin-check{display:flex;align-items:center;gap:7px}
+.admin-fieldset input,.admin-check input{width:16px;min-height:16px}
+.admin-actions{display:flex;gap:8px;flex-wrap:wrap}
+.admin-orders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.order-status{text-transform:capitalize}
+.button:disabled{opacity:.55;cursor:default}
+@media(max-width:700px){.admin-split,.admin-orders{grid-template-columns:1fr}}

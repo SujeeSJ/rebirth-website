@@ -1,7 +1,9 @@
 import React,{useEffect,useRef,useState,createContext,useContext} from 'react';
 import {createRoot} from 'react-dom/client';
 import {BrowserRouter,Link,NavLink,Routes,Route,useLocation,useNavigate,useParams,useSearchParams} from 'react-router-dom';
-import {articles,categories,products} from '../catalog.js';
+import {articles,categories} from '../catalog.js';
+import {api} from './api.js';
+import {Admin} from './admin.jsx';
 import {editorial,faq,requests} from './content.js';
 import {Bundle,SiteDirectory,StudioPage,studioPageIds} from './studio-pages.jsx';
 import '../style.css';
@@ -96,6 +98,7 @@ const slides=[
   {className:'hero-monuments',label:'Architectural Studies',first:'Monuments',second:'in miniature.',description:'Discover the forms and details of historic Indian landmarks in miniature.',to:'/collections/monuments',action:'Explore monuments',caption:'Brihadeeswara Temple Study'},
 ];
 function Home(){
+  const {products,catalogLoading}=useShop();
   const [index,setIndex]=useState(0);
   const slide=slides[index];
   return <>
@@ -113,6 +116,7 @@ function Home(){
 }
 
 function Catalog(){
+  const {products,catalogLoading}=useShop();
   const {id}=useParams();
   const [params,setParams]=useSearchParams();
   const category=selectCategory(id);
@@ -149,14 +153,15 @@ function Purchase({product}){
   const [quantity,setQuantity]=useState(1);
   return <form className="form" onSubmit={event=>{event.preventDefault();add(product.id,Number(quantity));}}>
     <label className="field qty">Quantity<input type="number" min="1" max="20" required value={quantity} onChange={event=>setQuantity(event.target.value)}/></label>
-    <div className="detail-actions"><button className="button">Add to bag <Icon name="bag"/></button><SaveButton product={product} detail/></div>
+    <div className="detail-actions"><button className="button" disabled={product.stock===0}>{product.stock===0?"Out of stock":"Add to bag"} <Icon name="bag"/></button><SaveButton product={product} detail/></div>
   </form>;
 }
 function Product(){
+  const {products,catalogLoading}=useShop();
   const {id}=useParams();
   const p=products.find(item=>item.id===id);
   const {open}=useShop();
-  if(!p)return <Missing/>;
+  if(!p)return catalogLoading?<div className="wrap section"><p>Loading product…</p></div>:<Missing/>;
   const related=products.filter(item=>item.id!==id&&item.collections.some(c=>p.collections.includes(c))).slice(0,4);
   return <div className="wrap"><Crumbs title={p.title} collection/><section className="detail">
     <button type="button" className="product-zoom" aria-label="View larger product image" onClick={()=>open('zoom',p)}><img src={picture(p.image)} alt={p.title}/><span>Enlarge image ↗</span></button>
@@ -177,11 +182,11 @@ function Bag({drawer=false}){
   const {count,total}=useShop();
   return <div className={drawer?'drawer-content':'wrap'}>
     {!drawer&&<PageTitle title="Shopping bag"/>}
-    {count?<div className={drawer?'drawer-stack':'split'}><BagItems/><aside className="panel"><h2>Order summary</h2><p>Subtotal <strong>{money(total)}</strong></p><p>Demo checkout. No payment is collected.</p><Action to="/checkout">Continue to checkout</Action>{drawer&&<Link className="line-link view-bag-link" to="/cart">View shopping bag →</Link>}</aside></div>:<div className="empty"><p>Your bag is empty.</p><Action to="/collections">Continue shopping</Action></div>}
+    {count?<div className={drawer?'drawer-stack':'split'}><BagItems/><aside className="panel"><h2>Order summary</h2><p>Subtotal <strong>{money(total)}</strong></p><p>Payment is arranged separately. No online payment is collected.</p><Action to="/checkout">Continue to checkout</Action>{drawer&&<Link className="line-link view-bag-link" to="/cart">View shopping bag →</Link>}</aside></div>:<div className="empty"><p>Your bag is empty.</p><Action to="/collections">Continue shopping</Action></div>}
   </div>;
 }
 function Wishlist(){
-  const {saved,notify}=useShop();
+  const {products,saved,notify}=useShop();
   const [params]=useSearchParams();
   const shared=params.has('pieces');
   const ids=shared?params.get('pieces').split(','):saved;
@@ -195,35 +200,96 @@ function Wishlist(){
   return <div className="wrap catalog"><PageTitle title={shared?"Shared wishlist":"Wishlist"}>{shared?"Browse the pieces shared with you.":"Pieces you’ve saved on this device."}</PageTitle>{selection.length?<><div className="toolbar"><button type="button" className="button outline" onClick={share}>Copy wishlist link</button></div><ProductGrid selection={selection}/></>:<div className="empty"><p>Your wishlist is empty.</p><Action to="/collections">Explore collections</Action></div>}</div>;
 }
 function Checkout(){
-  const {cart,cartItems,count,total,placeOrder}=useShop();
+  const {cart,cartItems,count,total,placeOrder,user,catalogLoading}=useShop();
   const navigate=useNavigate();
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const request=useRef(null);
+  if(user===undefined||catalogLoading)return <div className="wrap section"><p>Loading checkout…</p></div>;
   if(!count)return <Bag/>;
-  return <div className="wrap"><Crumbs title="Checkout"/><PageTitle label="Demo" title="Checkout">Use sample details to try the order flow. No payment will be collected.</PageTitle><div className="split">
-    <form className="form" onSubmit={event=>{event.preventDefault();const id=placeOrder();navigate('/pages/track-order?id='+id);}}>
-      <Input name="name" label="Name" required autoComplete="name"/><Input name="email" label="Email" type="email" required autoComplete="email"/>
+  if(!user)return <div className="wrap"><PageTitle title="Checkout">Sign in to save your order and track its status.</PageTitle><div className="empty"><Action to="/account?next=checkout">Sign in or create an account</Action></div></div>;
+  async function submit(event){
+    event.preventDefault();
+    if(busy)return;
+    const fields=Object.fromEntries(new FormData(event.currentTarget));
+    request.current??=crypto.randomUUID();
+    setBusy(true);setError('');
+    try{
+      const order=await placeOrder({...fields,requestId:request.current});
+      navigate('/pages/track-order?id='+order.id);
+    }catch(problem){setError(problem.message);}
+    finally{setBusy(false);}
+  }
+  return <div className="wrap"><Crumbs title="Checkout"/><PageTitle title="Checkout">Payment is arranged separately. No online payment is collected.</PageTitle><div className="split">
+    <form className="form" onSubmit={submit}><Input name="name" label="Name" defaultValue={user.name} required autoComplete="name"/>
       <Input name="address" label="Address" required autoComplete="street-address"/><Input name="city" label="City" required autoComplete="address-level2"/>
-      <Input name="postal" label="PIN code" required inputMode="numeric" pattern="[0-9]{6}" autoComplete="postal-code"/><button className="button">Place demo order</button>
+      <Input name="postal" label="PIN code" required inputMode="numeric" pattern="[0-9]{6}" autoComplete="postal-code"/>
+      <button className="button" disabled={busy}>{busy?'Placing order…':'Place order'}</button>{error&&<p role="alert">{error}</p>}
     </form><aside className="panel"><h2>Your order</h2>{cartItems.map(p=><p key={p.id}>{p.title} × {cart[p.id]} · {money(p.price*cart[p.id])}</p>)}<strong>Total {money(total)}</strong></aside>
   </div></div>;
 }
 function Account(){
-  const {orders}=useShop();
-  return <div className="wrap"><PageTitle title="Your account">View demo orders and saved pieces on this device.</PageTitle><div className="split"><section><h2>Order history</h2>{orders.length?orders.map(order=><p key={order.id}><Link className="line-link" to={'/pages/track-order?id='+order.id}>{order.id}</Link> · {money(order.total)}</p>):<p>No demo orders yet.</p>}</section><aside className="panel"><h2>Wishlist</h2><Action to="/wishlist" variant="outline">Open wishlist</Action></aside></div></div>;
+  const {user,orders,ordersError,refreshOrders,authenticate}=useShop();
+  const [params]=useSearchParams();
+  const navigate=useNavigate();
+  const [signup,setSignup]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  async function submit(event){
+    event.preventDefault();
+    const fields=Object.fromEntries(new FormData(event.currentTarget));
+    setBusy(true);setError('');
+    try{
+      await authenticate(signup?'sign-up':'sign-in',fields);
+      if(params.get('next')==='checkout')navigate('/checkout');
+    }catch(problem){setError(problem.message);}
+    finally{setBusy(false);}
+  }
+  async function signOut(){
+    setBusy(true);setError('');
+    try{await authenticate('sign-out',{});}
+    catch(problem){setError(problem.message);}
+    finally{setBusy(false);}
+  }
+  return <div className="wrap"><PageTitle title="Your account">{user?'Signed in as '+user.name:'Sign in to place and track orders.'}</PageTitle>
+    {user===undefined?<p>Checking your session…</p>:user?<div className="split"><section><h2>Order history</h2>{ordersError?<p role="alert">{ordersError} <button className="plain" onClick={refreshOrders}>Retry</button></p>:orders===null?<p>Loading orders…</p>:orders.length?orders.map(order=><p key={order.id}><Link className="line-link" to={'/pages/track-order?id='+order.id}>{order.id}</Link> · {money(order.total)} · <span className="order-status">{order.status}</span></p>):<p>No orders yet.</p>}</section><aside className="panel"><h2>Account</h2><div className="admin-actions"><Action to="/wishlist" variant="outline">Open wishlist</Action>{user.role==='admin'&&<Action to="/admin">Store administration</Action>}<button disabled={busy} className="button outline" onClick={signOut}>Sign out</button></div>{error&&<p role="alert">{error}</p>}</aside></div>:
+    <div className="split"><form className="form panel" onSubmit={submit}>
+      <h2>{signup?'Create an account':'Sign in'}</h2>
+      {signup&&<Input name="name" label="Name" required autoComplete="name" maxLength={100}/>}
+      <Input name="email" label="Email" type="email" required autoComplete="email" maxLength={254}/>
+      <Input name="password" label="Password" type="password" required minLength={signup?10:undefined} maxLength={128} autoComplete={signup?'new-password':'current-password'}/>
+      <button className="button" disabled={busy}>{signup?'Create account':'Sign in'}</button>
+      <button className="plain" type="button" disabled={busy} onClick={()=>{setSignup(!signup);setError('');}}>{signup?'Already registered? Sign in':'New customer? Create an account'}</button>{error&&<p role="alert">{error}</p>}
+    </form></div>}
+  </div>;
 }
 function Tracking(){
   const [params,setParams]=useSearchParams();
-  const {orders}=useShop();
+  const {user,orders,ordersError}=useShop();
   const id=(params.get('id')??'').trim().toUpperCase();
-  const order=orders.find(item=>item.id===id);
-  return <div className="wrap"><PageTitle title="Track an order" label="Customer care">Look up a demo order created on this device.</PageTitle><div className="split"><form className="form" onSubmit={event=>{event.preventDefault();setParams({id:new FormData(event.currentTarget).get('id')});}}>
+  const order=orders?.find(item=>item.id===id);
+  return <div className="wrap"><PageTitle title="Track an order" label="Customer care">Look up an order from your account.</PageTitle>
+  {user===undefined?<p>Checking your session…</p>:!user?<div className="empty"><Action to="/account">Sign in</Action></div>:<div className="split"><form className="form" onSubmit={event=>{event.preventDefault();setParams({id:new FormData(event.currentTarget).get('id')});}}>
     <Input key={id} label="Order reference" name="id" defaultValue={id} placeholder="RC-…" required/><button className="button">Find order</button>
-  </form>{id&&<aside className="panel"><h2>{order?'Demo order received':'Order reference unavailable'}</h2><p>{order?order.id+' · '+money(order.total)+'. Demo orders do not ship.':'Check the reference and try again on the device where you placed the order.'}</p></aside>}</div></div>;
+  </form>{id&&<aside className="panel"><h2>{ordersError?'Order lookup unavailable':orders===null?'Loading orders…':order?'Order found':'Order reference unavailable'}</h2>{ordersError?<p role="alert">{ordersError}</p>:order?<><p>{order.id} · {money(order.total)} · <span className="order-status">{order.status}</span></p>{order.items.map(item=><p key={item.id}>{item.title} × {item.quantity}</p>)}</>:orders!==null&&<p>Check the reference and the account you used to place your order.</p>}</aside>}</div>}</div>;
 }
 function Enquiry({id}){
   const [title,description,label]=requests[id];
   const [complete,setComplete]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  async function submit(event){
+    event.preventDefault();
+    const form=event.currentTarget;
+    setBusy(true);setError('');setComplete(false);
+    try{
+      await api('enquiries',{method:'POST',data:{...Object.fromEntries(new FormData(form)),kind:id}});
+      form.reset();setComplete(true);
+    }catch(problem){setError(problem.message);}
+    finally{setBusy(false);}
+  }
   return <div className="wrap"><Crumbs title={title}/><PageTitle label="Studio enquiries" title={title}>{description}</PageTitle><div className="split">
-    <form className="form" onSubmit={event=>{event.preventDefault();setComplete(true);}}><Input label="Name" name="name" required autoComplete="name"/><Input label="Email" name="email" type="email" required autoComplete="email"/><label className="field">{label}<textarea name="message" required/></label><p className="muted">Demo form. Information entered here stays in this browser session.</p><button className="button">Preview submission</button>{complete&&<p role="status">Form complete. This demo has no enquiry inbox connected.</p>}</form>
+    <form className="form" onSubmit={submit}><Input label="Name" name="name" required maxLength={100} autoComplete="name"/><Input label="Email" name="email" type="email" required maxLength={254} autoComplete="email"/><label className="field">{label}<textarea name="message" required maxLength={5000}/></label><button className="button" disabled={busy}>{busy?'Sending…':'Send enquiry'}</button>{complete&&<p role="status">Your enquiry was saved for the studio.</p>}{error&&<p role="alert">{error}</p>}</form>
     <aside className="panel"><h2>{id==='gifting'?'Explore the collection':'From the studio'}</h2><Action to={id==='gifting'?'/collections':'/pages/our-story'} variant="outline">{id==='gifting'?'Shop sculptures':'Read our story'}</Action></aside>
   </div></div>;
 }
@@ -238,19 +304,19 @@ const pageAliases={
 function Rewards(){
   const {orders}=useShop();
   const [copied,setCopied]=useState(false);
-  const points=orders.reduce((sum,order)=>sum+Math.floor(order.total/100),0);
-  return <div className="wrap"><PageTitle label="Account" title="Rewards &amp; Referrals">Preview rewards from orders on this device.</PageTitle><div className="split"><aside className="panel"><h2>{points} demo points</h2><p>Earn one demo point per ₹100 in a demo order.</p><Action to="/account" variant="outline">Order history</Action></aside><aside className="panel"><h2>Share the store</h2><p>Copy a link to share Re Birth Creators.</p><button className="button outline" onClick={async()=>{try{await navigator.clipboard.writeText(window.location.origin);setCopied(true);}catch{window.prompt('Copy the storefront link',window.location.origin);}}}>Copy store link</button>{copied&&<p role="status">Store link copied.</p>}</aside></div></div>;
+  const points=(orders??[]).filter(order=>order.status==='delivered').reduce((sum,order)=>sum+Math.floor(order.total/100),0);
+  return <div className="wrap"><PageTitle label="Account" title="Rewards &amp; Referrals">Preview rewards from orders marked delivered.</PageTitle><div className="split"><aside className="panel"><h2>{points} demo points</h2><p>Earn one demo point per ₹100 in a delivered order.</p><Action to="/account" variant="outline">Order history</Action></aside><aside className="panel"><h2>Share the store</h2><p>Copy a link to share Re Birth Creators.</p><button className="button outline" onClick={async()=>{try{await navigator.clipboard.writeText(window.location.origin);setCopied(true);}catch{window.prompt('Copy the storefront link',window.location.origin);}}}>Copy store link</button>{copied&&<p role="status">Store link copied.</p>}</aside></div></div>;
 }
 function Info(){
   const {id:rawId}=useParams();
-  const {addMany}=useShop();
+  const {addMany,products}=useShop();
   const id=Object.hasOwn(pageAliases,rawId)?pageAliases[rawId]:rawId;
   if(studioPageIds.includes(id))return <StudioPage id={id}/>;
-  if(id==='build-your-bundle')return <Bundle onAdd={addMany}/>;
+  if(id==='build-your-bundle')return <Bundle products={products} onAdd={addMany}/>;
   if(id==='rewards')return <Rewards/>;
   if(id==='account')return <Account/>;
   if(id==='wishlist')return <Wishlist/>;
-  if(['sitemap','product-sitemap','collection-sitemap','blog-sitemap','article-sitemap','page-sitemap'].includes(id))return <SiteDirectory sections={[...menuLinks,...studioLinks,...servicesLinks.filter(([,url])=>url!=='/pages/sitemap'),['Contact','/pages/contact'],['FAQ','/pages/faq'],['Tracking','/pages/track-order'],['Shipping','/pages/shipping'],['Returns','/pages/returns'],['Privacy','/pages/privacy'],['Terms','/pages/terms'],['Account','/account'],['Wishlist','/wishlist'],['Shopping bag','/cart']]}/>;
+  if(['sitemap','product-sitemap','collection-sitemap','blog-sitemap','article-sitemap','page-sitemap'].includes(id))return <SiteDirectory products={products} sections={[...menuLinks,...studioLinks,...servicesLinks.filter(([,url])=>url!=='/pages/sitemap'),['Contact','/pages/contact'],['FAQ','/pages/faq'],['Tracking','/pages/track-order'],['Shipping','/pages/shipping'],['Returns','/pages/returns'],['Privacy','/pages/privacy'],['Terms','/pages/terms'],['Account','/account'],['Wishlist','/wishlist'],['Shopping bag','/cart']]}/>;
   if(id==='track-order')return <Tracking/>;
   if(id==='faq')return <div className="wrap"><PageTitle label="Customer care" title="Frequently asked questions"/><section className="prose">{faq.map(([question,answer])=><details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</section></div>;
   if(Object.hasOwn(requests,id))return <Enquiry key={id} id={id}/>;
@@ -268,23 +334,24 @@ function Journal(){
   if(!article)return <Missing/>;
   return <div className="wrap"><Crumbs title={article.title}/><PageTitle label="Journal" title={article.title}>{article.intro}</PageTitle><img className="journal-image" src={asset(article.image)} alt=""/><div className="prose">{article.body.map(p=><p key={p}>{p}</p>)}<Action to="/journal" variant="outline">Back to journal</Action></div></div>;
 }
-function findProducts(query){
+function findProducts(products,query){
   const words=query.toLowerCase().trim().split(/\s+/);
   return products.filter(p=>{const haystack=[p.title,p.finish,p.description,...p.collections.map(id=>selectCategory(id)?.title)].join(' ').toLowerCase();return words.every(word=>haystack.includes(word));});
 }
 function SearchForm({initial='',preview=false}){
   const [query,setQuery]=useState(initial);
   const navigate=useNavigate();
-  const {open}=useShop();
-  const matches=query.trim()?findProducts(query):[];
+  const {open,products}=useShop();
+  const matches=query.trim()?findProducts(products,query):[];
   return <><form className="subscribe search-form" onSubmit={event=>{event.preventDefault();open(null);navigate('/search?q='+encodeURIComponent(query.trim()));}}><input type="search" aria-label="Search by subject, collection or finish" placeholder="Try “Ganesha”" value={query} onChange={event=>setQuery(event.target.value)} required/><button className="button">Search</button></form>
     {preview&&query.trim()&&<div aria-live="polite">{matches.length?matches.slice(0,6).map(p=><Link className="search-result" key={p.id} to={productUrl(p)} onClick={()=>open(null)}><img src={picture(p.image)} alt=""/><span>{p.title}</span><small>{money(p.price)}</small></Link>):<p className="result-note">No results.</p>}</div>}
   </>;
 }
 function SearchPage(){
+  const {products}=useShop();
   const [params]=useSearchParams();
   const query=params.get('q')??'';
-  const selection=query.trim()?findProducts(query):[];
+  const selection=query.trim()?findProducts(products,query):[];
   return <div className="wrap catalog"><PageTitle title="Search sculptures"/><SearchForm key={query} initial={query}/>{selection.length?<ProductGrid selection={selection}/>:<p className="result-note">{query?'No pieces match your search.':'Search by subject, collection or finish.'}</p>}</div>;
 }
 function Missing(){return <div className="wrap"><PageTitle title="Page unavailable"/><div className="empty"><Action to="/">Return home</Action></div></div>;}
@@ -317,7 +384,38 @@ function Overlay({panel}){
 function App(){
   const [saved,setSaved]=useStored('saved',[]);
   const [cart,setCart]=useStored('cart',{});
-  const [orders,setOrders]=useStored('orders',[]);
+  const [orders,setOrders]=useState(null);
+  const [ordersError,setOrdersError]=useState('');
+  const [user,setUser]=useState(undefined);
+  const [products,setProducts]=useState([]);
+  const [catalogLoading,setCatalogLoading]=useState(true);
+  const [catalogError,setCatalogError]=useState('');
+  async function refreshCatalog(){
+    setCatalogError('');
+    try{setProducts(await api('catalog'));}
+    catch(error){setCatalogError(error.message);}
+    finally{setCatalogLoading(false);}
+  }
+  async function refreshOrders(){
+    setOrdersError('');
+    try{setOrders(await api('orders'));}
+    catch(error){setOrdersError(error.message);}
+  }
+  useEffect(()=>{
+    refreshCatalog();
+    api('session').then(setUser).catch(()=>setUser(null));
+  },[]);
+  useEffect(()=>{
+    setOrders(null);setOrdersError('');
+    if(!user)return;
+    let active=true;
+    api('orders').then(data=>{if(active)setOrders(data);}).catch(error=>{if(active)setOrdersError(error.message);});
+    return ()=>{active=false;};
+  },[user]);
+  async function authenticate(mode,details){
+    const account=await api(mode,{method:'POST',data:details});
+    setUser(account);
+  }
   const [panel,setPanel]=useState(null);
   const [notice,setNotice]=useState(null);
   const {pathname,key,search}=useLocation();
@@ -349,16 +447,17 @@ function App(){
       return next;
     });
   }
-  function placeOrder(){
-    const id='RC-'+crypto.randomUUID().slice(0,8).toUpperCase();
-    setOrders(value=>[{id,total},...value]);
+  async function placeOrder(fields){
+    const order=await api('orders',{method:'POST',data:{...fields,items:cartItems.map(p=>({id:p.id,quantity:cart[p.id],price:p.price}))}});
+    setOrders(previous=>[order,...(previous??[]).filter(item=>item.id!==order.id)]);
     setCart({});
-    return id;
+    refreshCatalog();
+    return order;
   }
-  return <shop.Provider value={{saved,cart,cartItems,orders,count,total,notify,open,toggle,setQuantity,add,addMany,placeOrder}}>
-    <a className="skip" href="#main">Skip to content</a><Header/><main id="main"><Routes>
+  return <shop.Provider value={{saved,cart,cartItems,orders,ordersError,user,products,catalogLoading,count,total,notify,open,toggle,setQuantity,add,addMany,placeOrder,authenticate,refreshOrders}}>
+    <a className="skip" href="#main">Skip to content</a><Header/><main id="main">{catalogError&&<div className="wrap" role="alert"><p>{catalogError} <button className="plain" onClick={refreshCatalog}>Reload catalog</button></p></div>}<Routes>
       <Route path="/" element={<Home/>}/><Route path="/collections/:id?" element={<Catalog/>}/><Route path="/products/:id" element={<Product/>}/>
-      <Route path="/cart" element={<Bag/>}/><Route path="/wishlist" element={<Wishlist/>}/><Route path="/checkout" element={<Checkout/>}/><Route path="/account" element={<Account/>}/>
+      <Route path="/admin" element={<Admin user={user} refreshCatalog={refreshCatalog}/>}/><Route path="/cart" element={<Bag/>}/><Route path="/wishlist" element={<Wishlist/>}/><Route path="/checkout" element={<Checkout/>}/><Route path="/account" element={<Account/>}/>
       <Route path="/search" element={<SearchPage/>}/><Route path="/pages/:id" element={<Info/>}/><Route path="/journal/:id?" element={<Journal/>}/><Route path="/blogs/news/:id?" element={<Journal/>}/><Route path="*" element={<Missing/>}/>
     </Routes></main><Footer/>{panel&&<Overlay key={panel.type} panel={panel}/>}<div id="toast" role="status" className={notice?'show':''}>{notice?.message}</div>
   </shop.Provider>;

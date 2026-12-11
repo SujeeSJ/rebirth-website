@@ -1,6 +1,6 @@
 import React,{useState} from 'react';
 import {Link,useNavigate} from 'react-router-dom';
-import {articles,categories,products} from '../catalog.js';
+import {articles,categories} from '../catalog.js';
 
 const image=name=>'/assets/'+name+'.webp';
 const price=amount=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(amount);
@@ -21,7 +21,7 @@ export function StudioPage({id}){
   const {title,label,description,cards}=directories[id];
   return <div className="wrap"><Title {...{title,label,description}}/><div className="journal-grid">{cards.map(([name,copy,photo,to])=><article key={name}><Link to={to}><img src={image(photo)} alt=""/><h3>{name}</h3></Link><p>{copy}</p></article>)}</div></div>;
 }
-export function Bundle({onAdd}){
+export function Bundle({onAdd,products}){
   const [selected,setSelected]=useState([]);
   const navigate=useNavigate();
   const total=products.reduce((sum,p)=>sum+(selected.includes(p.id)?p.price:0),0);
@@ -30,12 +30,12 @@ export function Bundle({onAdd}){
       <div className="toolbar bundle-toolbar"><span aria-live="polite">{selected.length} selected · {price(total)}</span><button className="button" disabled={selected.length<2}>Add bundle to bag</button></div>
       <div className="product-grid">{products.map(p=><article className="product bundle-item" key={p.id}>
         <Link className="product-image" to={'/products/'+p.id}><img src={image('object-'+p.image)} alt={p.title} loading="lazy"/></Link>
-        <label className="bundle-choice"><input type="checkbox" checked={selected.includes(p.id)} onChange={event=>{const checked=event.target.checked;setSelected(previous=>checked?[...previous,p.id]:previous.filter(id=>id!==p.id));}}/><span>{p.title}<small>{price(p.price)}</small></span></label>
+        <label className="bundle-choice"><input type="checkbox" disabled={p.stock===0} checked={selected.includes(p.id)} onChange={event=>{const checked=event.target.checked;setSelected(previous=>checked?[...previous,p.id]:previous.filter(id=>id!==p.id));}}/><span>{p.title}<small>{price(p.price)}</small></span></label>
       </article>)}</div>
     </form>
   </div>;
 }
-export function SiteDirectory({sections}){
+export function SiteDirectory({sections,products}){
   const links=[
     ['Collections',[['All collections','/collections'],...categories.map(c=>[c.title,'/collections/'+c.id])]],
     ['Sculptures',products.map(p=>[p.title,'/products/'+p.id])],

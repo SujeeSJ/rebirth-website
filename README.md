@@ -1,36 +1,39 @@
 # Re Birth Creators
 
-A React sculpture storefront built with Vite and React Router. The navigation and shopping flows take inspiration from Silaii. The visual design, sample catalog and imagery use the Re Birth Creators brand.
+A full-stack sculpture store with React, React Router, Vite, a Node.js API and SQLite. The catalog starts with 12 sample sculptures across eight collections.
 
 ## Open in VS Code
 
-Open the project folder in VS Code. Use Node.js 22.12 or newer (or Node.js 20.19 or newer within the 20.x release line). In the VS Code terminal:
+Use Node.js 22.13 or newer. From the cloned project folder:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-For a production build, run `npm run build`. To preview that build locally, run `npm run preview`. Open `http://localhost:3000` in your browser. Both local servers use port 3000. On a static host, configure an SPA fallback to `index.html` for routes such as `/products/nataraja`.
+Open `http://localhost:3000`. The dev server runs React and the API together. The production build uses the same API:
 
-## Content and demo behaviour
+```sh
+npm run build
+npm start
+```
 
-- `catalog.js` contains the collections, sample products, prices and journal articles.
-- `src/content.js` contains studio and customer support content.
-- `public/assets` contains the site imagery and fonts.
+The database defaults to `data/store.sqlite`. Set `REBIRTH_DB` to an absolute path on a persistent volume for deployment, and back it up. Set `PORT` on the production server if needed. Use HTTPS for hosted access and set `REBIRTH_SECURE_COOKIE=1` behind an HTTPS reverse proxy.
 
-Search, filters, product quick view, image enlargement, wishlist, the cart drawer, checkout, and order lookup work in the browser. The cart, wishlist and demo order history persist on the current device. Checkout collects no payment. Enquiry and newsletter forms provide local preview feedback.
+## Create an administrator
 
-## Reference coverage
+Set `REBIRTH_ADMIN_EMAIL` and `REBIRTH_ADMIN_PASSWORD` in your terminal or secret manager, then run `npm run admin:create`. Use a unique password of at least 10 characters. If you configured `REBIRTH_DB`, use the same value here as for the server. The command creates an administrator for a new email address. It never resets a password or promotes an existing customer account.
 
-Silaii’s public sitemap listed 205 product URLs, 73 collection URLs, 58 general pages, 3 blog indexes and 14 articles at the time of review. This React project uses original Re Birth Creators content: 12 sample products, 8 subject collections, 3 journal articles and dedicated routes for the storefront, studio, customer support, and commerce flows.
+Sign in at `/account`, then open `/admin`. The dashboard manages product details, stock, collection membership and store visibility. It also lists order and delivery details, lets administrators advance or cancel eligible orders, and shows studio enquiries. Product creation can reuse the supplied catalog images. Orders reserve stock at submission. Cancellation returns the stock.
 
-| Area | What works in this sample | What requires store data or integration |
-| --- | --- | --- |
-| Shopping | Home, collection navigation, featured carousel, filters, search, sorting, product details, zoom and quick view | Full Re Birth Creators inventory, product variants, licensed merchandise, pricing and assets |
-| Checkout | Wishlist sharing, bag, bundle selection, demo orders, order history and device-local order lookup | Customer authentication, payments, tax, delivery rates, shipping and shared order records |
-| Studio | Projects, appointments, careers, events, customer stories, commissions, gifting and studio journal | Actual venues and dates, job listings, appointment booking, form delivery and uploads |
-| Loyalty | Device-local demo points and storefront sharing | Account-linked rewards, discounts, referral attribution and payout |
-| Support | Contact, FAQ, care, shipping, returns, privacy, terms, intellectual property and site directory | Approved business policies and support team inbox |
+## What works
 
-Silaii-specific product listings, promotions, licensed titles, store addresses, articles and third-party app pages are outside this sample. The site directory at `/pages/sitemap` lists the Re Birth Creators pages.
+- Customer registration, sign-in and sign-out with a server-side session
+- Database-backed catalog, stock, customer accounts, orders and enquiry inbox
+- Search, filters, quick view, image enlargement, wishlist sharing, bag and bundles
+- Account-specific order history and tracking
+- Admin product management and order status updates
+
+Checkout records an order and reserves stock. The studio arranges payment and delivery separately. Payment processing, carrier tracking, password reset and newsletter delivery are not connected. The wishlist and shopping bag stay on the current browser. The shipped catalog and brand content are samples. Database files and credentials are excluded from Git.
+
+The React storefront uses Silaii’s public shopping structure as a reference and provides original Re Birth Creators branding and imagery. The directory at `/pages/sitemap` lists the implemented Re Birth Creators pages.
